@@ -1,0 +1,2 @@
+# one pip spec per line; pin versions if you want stability
+# transformers==4.46.0

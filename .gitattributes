@@ -1,0 +1,8 @@
+# Force LF endings for files that must run in Linux containers
+*.sh text eol=lf
+Dockerfile text eol=lf
+
+# (optional) also enforce LF for these
+*.yml text eol=lf
+*.yaml text eol=lf
+*.txt text eol=lf
