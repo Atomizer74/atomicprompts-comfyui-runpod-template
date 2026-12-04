@@ -7,6 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update --yes && \
     apt-get install --yes --no-install-recommends \
       git curl wget ca-certificates tar \
+      ffmpeg \
       libegl1 libegl-mesa0 \
     && rm -rf /var/lib/apt/lists/*
 
@@ -28,7 +29,7 @@ ENV COMFY_ROOT=/opt/comfyui
 RUN mkdir -p ${COMFY_ROOT}
 
 # Pin ComfyUI commit
-ARG COMFYUI_COMMIT=a277b5bf213e8a44fa34817b7770b54f86ef4cea
+ARG COMFYUI_COMMIT=4ff9e8438fef74e5953a852e9ce22b738f0c837a
 
 RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git ${COMFY_ROOT}/ComfyUI && \
     cd ${COMFY_ROOT}/ComfyUI && \
@@ -42,9 +43,37 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir --upgrade pip wh
 # ComfyUI requirements
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir -r ${COMFY_ROOT}/ComfyUI/requirements.txt
 
-
 # ---- Install the Huggingface CLI ----
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir "huggingface_hub[cli]"
+
+
+# Small utilities / commonly-used pure-python deps
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
+    colorama json_repair protobuf piexif dill gitpython joblib pilgram pywavelets
+
+# Priority nodes you listed (nvidia-vfx, outputlists, videohelpersuite, easy-use)
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
+    "nvidia-vfx>=0.2" \
+    nums-from-string fastnumbers jsonpath_ng pandas odfpy openpyxl xlrd pyxlsb chardet skia-python pyexiftool deepdiff \
+    opencv-python imageio imageio-ffmpeg \
+    accelerate "clip_interrogator>=0.6.0" onnxruntime opencv-python-headless matplotlib peft \
+    "huggingface_hub>=0.25.2" cmake "gguf>=0.13.0"
+
+# Bigger / more fragile deps (optional)
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
+    "transformers[timm]>=4.50.0" "timm>=0.4.12" \
+    "ultralytics>=8.3.162" "ninja~=1.11.1.4" \
+    scikit-image scikit-learn \
+    rembg pymupdf segment-anything docling doclayout-yolo
+
+# Git installs (more likely to break; isolate them)
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
+    "git+https://github.com/facebookresearch/sam2" \
+    "git+https://github.com/ltdrdata/img2texture.git" \
+    "git+https://github.com/ltdrdata/cstr" \
+    "git+https://github.com/ltdrdata/ffmpy.git"
+
+
 
 
 # ---- Install your pinned llama-cpp wheel into the venv ----

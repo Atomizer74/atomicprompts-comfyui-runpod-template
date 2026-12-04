@@ -118,7 +118,7 @@ if [[ -s "${PIP_FILE}" ]]; then
   echo "[pip] installing approved deps from ${PIP_FILE}"
   # Use --break-system-packages only when using system python; in venv it shouldn't be needed.
   python -m pip install --upgrade pip
-  python -m pip install -r "${PIP_FILE}" || true
+  python -m pip install --no-cache-dir -r "${PIP_FILE}"
 fi
 
 # Start base services (SSH/Jupyter are usually handled by /start.sh in Runpod images)
@@ -151,6 +151,21 @@ fi
 
 # Start FileBrowser
 filebrowser --database "${FILEBROWSER_DB}" -a 0.0.0.0 -p "${FILEBROWSER_PORT}" -r /workspace &
+
+# Start JupyterLab (token = JUPYTER_PASSWORD)
+if [[ -n "${JUPYTER_PASSWORD:-}" ]]; then
+  echo "[jupyter] starting on :${JUPYTER_PORT}"
+  /usr/local/bin/jupyter-lab --ip=0.0.0.0 --port="${JUPYTER_PORT}" --no-browser \
+    --ServerApp.token="${JUPYTER_PASSWORD}" \
+    --ServerApp.password="" \
+    --allow-root \
+    --ServerApp.root_dir=/workspace \
+    >/workspace/jupyter.log 2>&1 &
+else
+  echo "[jupyter] JUPYTER_PASSWORD not set; not starting"
+fi
+
+
 
 
 # Start ComfyUI

@@ -20,7 +20,7 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
+        
       - name: Build and push (linux/amd64)
         uses: docker/build-push-action@v6
         with:
@@ -28,4 +28,5 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            atomizer74/atomicprompts-comfyui:0.46.0-cu132-v0.3
+            atomizer74/atomicprompts-comfyui:dev
+            atomizer74/atomicprompts-comfyui:sha-${{ github.sha }}
