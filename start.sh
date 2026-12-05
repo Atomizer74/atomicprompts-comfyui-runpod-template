@@ -109,7 +109,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     git -C "${dest}" pull --ff-only || true
   else
     echo "[custom_nodes] cloning ${name}"
-    git clone --depth 1 "${repo}" "${dest}"
+    git clone --depth 1 "${repo}" "${dest}" || { echo "[custom_nodes] clone failed for ${repo} (continuing)"; continue; }
   fi
 done < "${REPOS_FILE}"
 
