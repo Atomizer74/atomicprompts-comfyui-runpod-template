@@ -61,10 +61,11 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
 
 # Bigger / more fragile deps (optional)
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
-    "transformers[timm]>=4.50.0" "timm>=0.4.12" \
+    "transformers[timm]>=4.50.0" "timm>=1.0.8" \
     "ultralytics>=8.3.162" "ninja~=1.11.1.4" \
     scikit-image scikit-learn \
     rembg pymupdf segment-anything docling doclayout-yolo
+
 
 # Git installs (more likely to break; isolate them)
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
@@ -72,6 +73,17 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
     "git+https://github.com/ltdrdata/img2texture.git" \
     "git+https://github.com/ltdrdata/cstr" \
     "git+https://github.com/ltdrdata/ffmpy.git"
+
+# MMAudio / LTXVideo
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
+    torchdiffeq \
+    librosa \
+    omegaconf \
+    "open_clip_torch>=2.29.0" \
+    "ftfy>=6.1.1" \
+    "colour-science>=0.4.4" \
+    kornia \
+    openimageio
 
 
 

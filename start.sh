@@ -58,16 +58,20 @@ link_dir () {
 
 link_dir "${INPUT}" "${COMFY_REPO}/input"
 link_dir "${OUTPUT}" "${COMFY_REPO}/output"
-link_dir "${TEMP}" "${COMFY_REPO}/temp"
+#link_dir "${TEMP}" "${COMFY_REPO}/temp"
 mkdir -p "${COMFY_REPO}/user/default"
 link_dir "${WORKFLOWS}" "${COMFY_REPO}/user/default/workflows"
 link_dir "${CUSTOM_NODES}" "${COMFY_REPO}/custom_nodes"
 
 
-# Ensure extra_model_paths.yaml exists and points at your persistent models dir
-EXTRA="${COMFY_REPO}/extra_model_paths.yaml"
-if [[ ! -f "${EXTRA}" ]]; then
-  cat > "${EXTRA}" <<YAML
+
+# extra_model_paths.yaml should be editable & persistent, so keep it under /workspace
+EXTRA_SRC="${PERSIST}/extra_model_paths.yaml"
+EXTRA_DST="${COMFY_REPO}/extra_model_paths.yaml"
+
+# Seed a default config on first boot
+if [[ ! -f "${EXTRA_SRC}" ]]; then
+  cat > "${EXTRA_SRC}" <<YAML
 a40_models:
   base_path: ${MODELS}
   checkpoints: checkpoints
@@ -82,6 +86,7 @@ a40_models:
   upscale_models: upscale_models
   latent_upscale_models: latent_upscale_models
   vae: vae
+  vae_approx: vae_approx
   ultralytics: ultralytics
   ultralytics_bbox: ultralytics/bbox
   ultralytics_segm: ultralytics/segm
@@ -90,42 +95,13 @@ a40_models:
 YAML
 fi
 
+# Symlink into the ComfyUI repo so ComfyUI uses it
+rm -rf "${EXTRA_DST}"
+ln -s "${EXTRA_SRC}" "${EXTRA_DST}"
+
+
 # Activate venv
 source "${VENV}/bin/activate"
-
-# Sync custom nodes (git clone/update) from repos list
-# Format: one git URL per line. Lines starting with # are ignored.
-while IFS= read -r line || [[ -n "$line" ]]; do
-  line="$(echo "$line" | sed 's/[[:space:]]*$//')"
-  [[ -z "${line}" ]] && continue
-  [[ "${line}" =~ ^# ]] && continue
-
-  repo="${line}"
-  name="$(basename "${repo}" .git)"
-  dest="${CUSTOM_NODES}/${name}"
-
-  if [[ -d "${dest}/.git" ]]; then
-    echo "[custom_nodes] updating ${name}"
-    git -C "${dest}" pull --ff-only || true
-  else
-    echo "[custom_nodes] cloning ${name}"
-    git clone --depth 1 "${repo}" "${dest}" || { echo "[custom_nodes] clone failed for ${repo} (continuing)"; continue; }
-  fi
-done < "${REPOS_FILE}"
-
-# Install your approved pip deps list (optional)
-if [[ -s "${PIP_FILE}" ]]; then
-  echo "[pip] installing approved deps from ${PIP_FILE}"
-  # Use --break-system-packages only when using system python; in venv it shouldn't be needed.
-  python -m pip install --upgrade pip
-  python -m pip install --no-cache-dir -r "${PIP_FILE}"
-fi
-
-# Start base services (SSH/Jupyter are usually handled by /start.sh in Runpod images)
-# Keep it running in background.
-if [[ -x /start.sh ]]; then
-  /start.sh &
-fi
 
 
 # Start FileBrowser (persist DB/config under /workspace, but password comes from env each boot)
@@ -163,6 +139,39 @@ if [[ -n "${JUPYTER_PASSWORD:-}" ]]; then
     >/workspace/jupyter.log 2>&1 &
 else
   echo "[jupyter] JUPYTER_PASSWORD not set; not starting"
+fi
+
+
+# Sync custom nodes (git clone/update) from repos list
+# Format: one git URL per line. Lines starting with # are ignored.
+while IFS= read -r line || [[ -n "$line" ]]; do
+  line="$(echo "$line" | sed 's/[[:space:]]*$//')"
+  [[ -z "${line}" ]] && continue
+  [[ "${line}" =~ ^# ]] && continue
+
+  repo="${line}"
+  name="$(basename "${repo}" .git)"
+  dest="${CUSTOM_NODES}/${name}"
+
+  if [[ -d "${dest}/.git" ]]; then
+    echo "[custom_nodes] updating ${name}"
+    git -C "${dest}" pull --ff-only || true
+  else
+    echo "[custom_nodes] cloning ${name}"
+    timeout 300 git clone --depth 1 "${repo}" "${dest}" || { echo "[custom_nodes] clone timed out/failed for ${repo} (continuing)"; continue; }
+  fi
+done < "${REPOS_FILE}"
+
+# Install your approved pip deps list (optional)
+if [[ -s "${PIP_FILE}" ]]; then
+  echo "[pip] installing approved deps from ${PIP_FILE}"
+  python -m pip install --no-cache-dir -r "${PIP_FILE}"
+fi
+
+# Start base services (SSH/Jupyter are usually handled by /start.sh in Runpod images)
+# Keep it running in background.
+if [[ -x /start.sh ]]; then
+  /start.sh &
 fi
 
 
