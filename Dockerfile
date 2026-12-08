@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # ---- System deps your nodes require ----
 RUN apt-get update --yes && \
     apt-get install --yes --no-install-recommends \
-      git curl wget ca-certificates tar \
+      coreutils git curl wget ca-certificates tar \
       ffmpeg \
       libegl1 libegl-mesa0 \
     && rm -rf /var/lib/apt/lists/*
@@ -89,8 +89,14 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
 
 
 # ---- Install your pinned llama-cpp wheel into the venv ----
-ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.9-cu132-linux-20261130/llama_cpp_python-0.4.9+cu132-cp312-cp312-linux_x86_64.whl"
+# OLD WHEEL - ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.9-cu132-linux-20261130/llama_cpp_python-0.4.9+cu132-cp312-cp312-linux_x86_64.whl"
+ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.10-cu132-linux-20261205/llama_cpp_python-0.4.10+cu132-cp312-cp312-linux_x86_64.whl"
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir "${LLAMA_WHEEL_URL}"
+
+
+# Final PIP check
+RUN ${COMFY_ROOT}/venv/bin/python -m pip check
+
 
 # ---- Bootstrap defaults (copied into /workspace on first boot) ----
 RUN mkdir -p /opt/bootstrap

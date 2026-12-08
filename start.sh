@@ -5,6 +5,7 @@ set -euo pipefail
 : "${COMFYUI_PORT:=8188}"
 : "${FILEBROWSER_PORT:=8080}"
 : "${JUPYTER_PORT:=8888}"
+: "${UPDATE_CUSTOM_NODES:=false}"
 
 # Where ComfyUI + venv live (in the IMAGE / container disk)
 COMFY_ROOT="/opt/comfyui"
@@ -15,7 +16,7 @@ VENV="${COMFY_ROOT}/venv"
 PERSIST="/workspace/comfyui-data"
 INPUT="${PERSIST}/input"
 OUTPUT="${PERSIST}/output"
-TEMP="${PERSIST}/temp"
+#TEMP="${PERSIST}/temp"
 WORKFLOWS="${PERSIST}/workflows"
 CUSTOM_NODES="${PERSIST}/custom_nodes"
 MODELS="${PERSIST}/models"
@@ -26,7 +27,7 @@ PIP_FILE="${PERSIST}/custom_nodes.pip.txt"
 DEFAULT_REPOS="/opt/bootstrap/custom_nodes.repos.default.txt"
 DEFAULT_PIP="/opt/bootstrap/custom_nodes.pip.default.txt"
 
-mkdir -p "${INPUT}" "${OUTPUT}" "${TEMP}" "${WORKFLOWS}" "${CUSTOM_NODES}" "${MODELS}"
+mkdir -p "${INPUT}" "${OUTPUT}" "${WORKFLOWS}" "${CUSTOM_NODES}" "${MODELS}"
 
 # Seed defaults (first boot only)
 if [[ ! -f "${REPOS_FILE}" ]]; then
@@ -128,6 +129,9 @@ fi
 # Start FileBrowser
 filebrowser --database "${FILEBROWSER_DB}" -a 0.0.0.0 -p "${FILEBROWSER_PORT}" -r /workspace &
 
+
+
+
 # Start JupyterLab (token = JUPYTER_PASSWORD)
 if [[ -n "${JUPYTER_PASSWORD:-}" ]]; then
   echo "[jupyter] starting on :${JUPYTER_PORT}"
@@ -136,10 +140,19 @@ if [[ -n "${JUPYTER_PASSWORD:-}" ]]; then
     --ServerApp.password="" \
     --allow-root \
     --ServerApp.root_dir=/workspace \
+    --FileContentsManager.delete_to_trash=False \
+    --FileContentsManager.always_delete_dir=True \
     >/workspace/jupyter.log 2>&1 &
 else
   echo "[jupyter] JUPYTER_PASSWORD not set; not starting"
 fi
+
+
+
+export HF_HOME="/workspace/huggingface"
+export HUGGINGFACE_HUB_CACHE="/workspace/huggingface/hub"
+mkdir -p "$HUGGINGFACE_HUB_CACHE"
+
 
 
 # Sync custom nodes (git clone/update) from repos list
@@ -154,9 +167,17 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   dest="${CUSTOM_NODES}/${name}"
 
   if [[ -d "${dest}/.git" ]]; then
-    echo "[custom_nodes] updating ${name}"
-    git -C "${dest}" pull --ff-only || true
+    if [[ "${UPDATE_CUSTOM_NODES}" == "true" ]]; then
+      echo "[custom_nodes] updating ${name}"
+      git -C "${dest}" pull --ff-only || true
+    fi
   else
+    # If the folder exists but isn't a git repo, remove it and re-clone.
+    if [[ -d "${dest}" ]]; then
+      echo "[custom_nodes] ${name} exists but is not a git repo; removing and recloning"
+      rm -rf "${dest}"
+    fi
+    
     echo "[custom_nodes] cloning ${name}"
     timeout 300 git clone --depth 1 "${repo}" "${dest}" || { echo "[custom_nodes] clone timed out/failed for ${repo} (continuing)"; continue; }
   fi
