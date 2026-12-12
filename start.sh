@@ -73,12 +73,37 @@ EXTRA_DST="${COMFY_REPO}/extra_model_paths.yaml"
 # Seed a default config on first boot
 if [[ ! -f "${EXTRA_SRC}" ]]; then
   cat > "${EXTRA_SRC}" <<YAML
-a40_models:
+redirects:
+    LLM: |
+      models/llm
+      models/text_encoders
+      models/clip
+    llm: |
+      models/llm
+      models/text_encoders
+      models/clip
+
+workspace_models:
   base_path: ${MODELS}
+  is_default: true
   checkpoints: checkpoints
   audio_encoders: audio_encoders
-  text_encoders: text_encoders
-  clip: clip
+  LLM: |
+    llm
+    text_encoders
+    clip
+  llm: |
+    llm
+    text_encoders
+    clip
+  text_encoders: |
+    llm
+    text_encoders
+    clip
+  clip: |
+    llm
+    text_encoders
+    clip
   clip_vision: clip_vision
   controlnet: controlnet
   diffusion_models: diffusion_models
@@ -99,6 +124,15 @@ fi
 # Symlink into the ComfyUI repo so ComfyUI uses it
 rm -rf "${EXTRA_DST}"
 ln -s "${EXTRA_SRC}" "${EXTRA_DST}"
+
+
+
+# comfy.settings.json should be editable & persistent, so keep it under /workspace as well
+# We don't necessarily want to override with defaults, so just symlink it.
+SETTINGS_SRC="${PERSIST}/comfy.settings.json"
+SETTINGS_DST="${COMFY_REPO}/user/default/comfy.settings.json"
+
+link_dir "${SETTINGS_SRC}" "${SETTINGS_DST}" # works for files too
 
 
 # Activate venv
