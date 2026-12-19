@@ -66,7 +66,7 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
     "transformers[timm]>=4.50.0" "timm>=1.0.8" \
     "ultralytics>=8.3.162" "ninja~=1.11.1.4" \
     scikit-image scikit-learn \
-    rembg pymupdf segment-anything docling doclayout-yolo
+    "rembg==2.0.93" pymupdf segment-anything docling doclayout-yolo
 
 
 # Git installs (more likely to break; isolate them)
@@ -88,17 +88,11 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
     openimageio
 
 
-
-
 # ---- Install your pinned llama-cpp wheel into the venv ----
 # ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.10-cu132-linux-20261205/llama_cpp_python-0.4.10+cu132-cp312-cp312-linux_x86_64.whl"
 ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.11-cu132-linux-20261219/llama_cpp_python-0.4.11+cu132-cp312-cp312-linux_x86_64.whl"
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --upgrade --no-cache-dir "${LLAMA_WHEEL_URL}"
 
-# Last failure: 0.610 rembg 2.0.94 has requirement numpy<3.0.0,>=2.5.5, but you have numpy 2.3.2.
-# So upgrading to ensure 2.5.5 or higher, dumb that rembg didn't just install it when installed above.
-# Looks like the llama cpp wheel specifically installs 2.3.2, let's try this after that and see if it still has issues
-RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir "numpy>=2.5.5"
 
 
 # Final PIP check
