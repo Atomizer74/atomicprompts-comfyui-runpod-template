@@ -89,20 +89,20 @@ workspace_models:
   checkpoints: checkpoints
   audio_encoders: audio_encoders
   LLM: |
-    llm
     text_encoders
+    llm
     clip
   llm: |
-    llm
     text_encoders
+    llm
     clip
   text_encoders: |
-    llm
     text_encoders
+    llm
     clip
   clip: |
-    llm
     text_encoders
+    llm
     clip
   clip_vision: clip_vision
   controlnet: controlnet

@@ -29,8 +29,9 @@ ENV COMFY_ROOT=/opt/comfyui
 RUN mkdir -p ${COMFY_ROOT}
 
 # Pin ComfyUI commit
+# ComfyUI v0.49.0 commit: 81ede5430d11d1b4020e8bf0d84fbf990896696e
 # ComfyUI v0.48.0 commit: 96489a738aa2b10cf8505d63348543d5d9e0595a
-ARG COMFYUI_COMMIT=96489a738aa2b10cf8505d63348543d5d9e0595a
+ARG COMFYUI_COMMIT=81ede5430d11d1b4020e8bf0d84fbf990896696e
 
 RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git ${COMFY_ROOT}/ComfyUI && \
     cd ${COMFY_ROOT}/ComfyUI && \
@@ -90,7 +91,8 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
 
 
 # ---- Install your pinned llama-cpp wheel into the venv ----
-ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.10-cu132-linux-20261205/llama_cpp_python-0.4.10+cu132-cp312-cp312-linux_x86_64.whl"
+# ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.10-cu132-linux-20261205/llama_cpp_python-0.4.10+cu132-cp312-cp312-linux_x86_64.whl"
+ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.11-cu132-linux-20261219/llama_cpp_python-0.4.11+cu132-cp312-cp312-linux_x86_64.whl"
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir "${LLAMA_WHEEL_URL}"
 
 
