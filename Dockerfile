@@ -87,13 +87,17 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
     kornia \
     openimageio
 
+# Last failure: 0.610 rembg 2.0.94 has requirement numpy<3.0.0,>=2.5.5, but you have numpy 2.3.2.
+# So upgrading to ensure 2.5.5 or higher, dumb that rembg didn't just install it when installed above.
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir "numpy>=2.5.5"
+
 
 
 
 # ---- Install your pinned llama-cpp wheel into the venv ----
 # ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.10-cu132-linux-20261205/llama_cpp_python-0.4.10+cu132-cp312-cp312-linux_x86_64.whl"
 ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.11-cu132-linux-20261219/llama_cpp_python-0.4.11+cu132-cp312-cp312-linux_x86_64.whl"
-RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir "${LLAMA_WHEEL_URL}"
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --upgrade --no-cache-dir "${LLAMA_WHEEL_URL}"
 
 
 # Final PIP check
