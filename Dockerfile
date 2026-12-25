@@ -106,7 +106,24 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --upgrade --no-cache-dir "${LLA
 
 
 # Final PIP check
-RUN ${COMFY_ROOT}/venv/bin/python -m pip check
+# RUN ${COMFY_ROOT}/venv/bin/python -m pip check
+# Final PIP check
+# Ignore RunPod's intentional NIXL CUDA12 backend omission.
+# Keep failing on all other dependency problems.
+RUN set -eu; \
+    CHECK_OUTPUT="$(${COMFY_ROOT}/venv/bin/python -m pip check 2>&1)" || CHECK_STATUS=$?; \
+    printf '%s\n' "$CHECK_OUTPUT"; \
+    if [ "${CHECK_STATUS:-0}" -ne 0 ]; then \
+      UNEXPECTED="$(printf '%s\n' "$CHECK_OUTPUT" | \
+        grep -vF 'nixl 1.5.2 requires nixl-cu12, which is not installed.' || true)"; \
+      if [ -n "$UNEXPECTED" ]; then \
+        echo "[pip check] Unexpected dependency errors:" >&2; \
+        printf '%s\n' "$UNEXPECTED" >&2; \
+        exit "${CHECK_STATUS}"; \
+      fi; \
+      echo "[pip check] Ignored known RunPod NIXL CUDA12 metadata discrepancy."; \
+    fi
+
 
 # Verify inherited RunPod PyTorch installation
 RUN ${COMFY_ROOT}/venv/bin/python - <<'PY'

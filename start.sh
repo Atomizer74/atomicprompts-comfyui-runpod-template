@@ -157,6 +157,35 @@ fi
 link_dir "${SETTINGS_SRC}" "${SETTINGS_DST}" # works for files too
 
 
+
+# Helper function for pip check
+# Run pip check while allowing RunPod's known NIXL metadata discrepancy.
+pip_check () {
+  local CHECK_OUTPUT
+  local CHECK_STATUS=0
+  local UNEXPECTED
+
+  CHECK_OUTPUT="$(python -m pip check 2>&1)" || CHECK_STATUS=$?
+
+  printf '%s\n' "$CHECK_OUTPUT"
+
+  if [[ "${CHECK_STATUS}" -ne 0 ]]; then
+    UNEXPECTED="$(printf '%s\n' "$CHECK_OUTPUT" | \
+      grep -vF 'nixl 1.5.2 requires nixl-cu12, which is not installed.' || true)"
+
+    if [[ -n "${UNEXPECTED}" ]]; then
+      echo "[pip] unexpected dependency errors:" >&2
+      printf '%s\n' "$UNEXPECTED" >&2
+      return "${CHECK_STATUS}"
+    fi
+
+    echo "[pip] ignored known RunPod NIXL CUDA12 metadata discrepancy"
+  fi
+}
+
+
+
+
 # Activate venv
 source "${VENV}/bin/activate"
 
@@ -246,7 +275,8 @@ done < "${REPOS_FILE}"
 if [[ -s "${PIP_FILE}" ]]; then
   echo "[pip] installing approved deps from ${PIP_FILE}"
   python -m pip install --no-cache-dir -r "${PIP_FILE}"
-  python -m pip check
+  # python -m pip check
+  pip_check
 fi
 
 
