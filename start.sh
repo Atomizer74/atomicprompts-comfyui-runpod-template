@@ -4,8 +4,23 @@ set -euo pipefail
 # ---- Config you can override with env vars in the Runpod template later ----
 : "${COMFYUI_PORT:=8188}"
 : "${FILEBROWSER_PORT:=8080}"
-: "${JUPYTER_PORT:=8888}"
+# : "${JUPYTER_PORT:=8888}"
 : "${UPDATE_CUSTOM_NODES:=false}"
+# : "${FILEBROWSER_PASSWORD:=adminadmin12}"
+: "${FILEBROWSER_PASSWORD:?FILEBROWSER_PASSWORD must be set in the RunPod template}"
+
+export HF_HOME="/workspace/huggingface"
+export HUGGINGFACE_HUB_CACHE="/workspace/huggingface/hub"
+
+mkdir -p "$HUGGINGFACE_HUB_CACHE"
+
+
+# Start base services (SSH/Jupyter are usually handled by /start.sh in Runpod images)
+# Keep it running in background.
+if [[ -x /start.sh ]]; then
+  /start.sh &
+fi
+
 
 # Where ComfyUI + venv live (in the IMAGE / container disk)
 COMFY_ROOT="/opt/comfyui"
@@ -132,6 +147,13 @@ ln -s "${EXTRA_SRC}" "${EXTRA_DST}"
 SETTINGS_SRC="${PERSIST}/comfy.settings.json"
 SETTINGS_DST="${COMFY_REPO}/user/default/comfy.settings.json"
 
+# Create a valid default settings file on first boot
+if [[ ! -f "${SETTINGS_SRC}" ]]; then
+  cat > "${SETTINGS_SRC}" <<'JSON'
+{}
+JSON
+fi
+
 link_dir "${SETTINGS_SRC}" "${SETTINGS_DST}" # works for files too
 
 
@@ -140,7 +162,6 @@ source "${VENV}/bin/activate"
 
 
 # Start FileBrowser (persist DB/config under /workspace, but password comes from env each boot)
-: "${FILEBROWSER_PASSWORD:=adminadmin12}"
 FILEBROWSER_DIR="/workspace/filebrowser"
 FILEBROWSER_DB="${FILEBROWSER_DIR}/filebrowser.db"
 
@@ -167,25 +188,23 @@ filebrowser --database "${FILEBROWSER_DB}" -a 0.0.0.0 -p "${FILEBROWSER_PORT}" -
 
 
 # Start JupyterLab (token = JUPYTER_PASSWORD)
-if [[ -n "${JUPYTER_PASSWORD:-}" ]]; then
-  echo "[jupyter] starting on :${JUPYTER_PORT}"
-  /usr/local/bin/jupyter-lab --ip=0.0.0.0 --port="${JUPYTER_PORT}" --no-browser \
-    --ServerApp.token="${JUPYTER_PASSWORD}" \
-    --ServerApp.password="" \
-    --allow-root \
-    --ServerApp.root_dir=/workspace \
-    --FileContentsManager.delete_to_trash=False \
-    --FileContentsManager.always_delete_dir=True \
-    >/workspace/jupyter.log 2>&1 &
-else
-  echo "[jupyter] JUPYTER_PASSWORD not set; not starting"
-fi
+# if [[ -n "${JUPYTER_PASSWORD:-}" ]]; then
+#   echo "[jupyter] starting on :${JUPYTER_PORT}"
+#   /usr/local/bin/jupyter-lab --ip=0.0.0.0 --port="${JUPYTER_PORT}" --no-browser \
+#     --ServerApp.token="${JUPYTER_PASSWORD}" \
+#     --ServerApp.password="" \
+#     --allow-root \
+#     --ServerApp.root_dir=/workspace \
+#     --FileContentsManager.delete_to_trash=False \
+#     --FileContentsManager.always_delete_dir=True \
+#     >/workspace/jupyter.log 2>&1 &
+# else
+#   echo "[jupyter] JUPYTER_PASSWORD not set; not starting"
+# fi
 
 
 
-export HF_HOME="/workspace/huggingface"
-export HUGGINGFACE_HUB_CACHE="/workspace/huggingface/hub"
-mkdir -p "$HUGGINGFACE_HUB_CACHE"
+
 
 
 
@@ -203,7 +222,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   if [[ -d "${dest}/.git" ]]; then
     if [[ "${UPDATE_CUSTOM_NODES}" == "true" ]]; then
       echo "[custom_nodes] updating ${name}"
-      git -C "${dest}" pull --ff-only || true
+      git -C "${dest}" pull --ff-only || echo "[custom_nodes] warning: update failed for ${name}"
     fi
   else
     # If the folder exists but isn't a git repo, remove it and re-clone.
@@ -213,7 +232,13 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     fi
     
     echo "[custom_nodes] cloning ${name}"
-    timeout 300 git clone --depth 1 "${repo}" "${dest}" || { echo "[custom_nodes] clone timed out/failed for ${repo} (continuing)"; continue; }
+    # timeout 300 git clone --depth 1 "${repo}" "${dest}" || { echo "[custom_nodes] clone timed out/failed for ${repo} (continuing)"; continue; }
+
+    if ! timeout 300 git clone --depth 1 "${repo}" "${dest}"; then
+      echo "[custom_nodes] clone failed/timed out for ${repo}; cleaning up"
+      rm -rf "${dest}"
+      continue
+    fi
   fi
 done < "${REPOS_FILE}"
 
@@ -221,14 +246,31 @@ done < "${REPOS_FILE}"
 if [[ -s "${PIP_FILE}" ]]; then
   echo "[pip] installing approved deps from ${PIP_FILE}"
   python -m pip install --no-cache-dir -r "${PIP_FILE}"
+  python -m pip check
 fi
 
-# Start base services (SSH/Jupyter are usually handled by /start.sh in Runpod images)
-# Keep it running in background.
-if [[ -x /start.sh ]]; then
-  /start.sh &
-fi
 
+
+python - <<'PY'
+import torch
+import llama_cpp
+from llama_cpp import llama_cpp as llama_lib
+
+print("---- PyTorch ----")
+print("Version:", torch.__version__)
+print("CUDA build:", torch.version.cuda)
+print("CUDA available:", torch.cuda.is_available())
+
+if torch.cuda.is_available():
+    print("GPU:", torch.cuda.get_device_name(0))
+
+print("\n---- llama.cpp ----")
+print("Version:", llama_cpp.__version__)
+print("Location:", llama_cpp.__file__)
+
+print("Backend build information:")
+print(llama_lib.llama_print_system_info().decode("utf-8", errors="replace"))
+PY
 
 
 

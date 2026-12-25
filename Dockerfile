@@ -1,4 +1,6 @@
-FROM runpod/pytorch:2.2.0-cu1320-torch2150-ubuntu2404
+# FROM runpod/pytorch:2.2.0-cu1320-torch2150-ubuntu2404
+FROM runpod/pytorch:3.1.1-cu1320-torch2150-ubuntu2404
+
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1
@@ -29,9 +31,10 @@ ENV COMFY_ROOT=/opt/comfyui
 RUN mkdir -p ${COMFY_ROOT}
 
 # Pin ComfyUI commit
+# ComfyUI v0.50.0 commit: 908b255d84823bcd8449ce149bdd1ef3706a6490
 # ComfyUI v0.49.0 commit: 81ede5430d11d1b4020e8bf0d84fbf990896696e
 # ComfyUI v0.48.0 commit: 96489a738aa2b10cf8505d63348543d5d9e0595a
-ARG COMFYUI_COMMIT=81ede5430d11d1b4020e8bf0d84fbf990896696e
+ARG COMFYUI_COMMIT=908b255d84823bcd8449ce149bdd1ef3706a6490
 
 RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git ${COMFY_ROOT}/ComfyUI && \
     cd ${COMFY_ROOT}/ComfyUI && \
@@ -39,7 +42,8 @@ RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git ${COMFY_RO
     git checkout ${COMFYUI_COMMIT}
 
 # ---- Create venv and install python deps ----
-RUN python3 -m venv ${COMFY_ROOT}/venv
+# RUN python3 -m venv ${COMFY_ROOT}/venv - Use system python packages when bulding venv
+RUN python3 -m venv --system-site-packages ${COMFY_ROOT}/venv
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir --upgrade pip wheel setuptools
 
 # ComfyUI requirements
@@ -58,7 +62,7 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
     "nvidia-vfx>=0.2" \
     nums-from-string fastnumbers jsonpath_ng pandas odfpy openpyxl xlrd pyxlsb chardet skia-python pyexiftool deepdiff \
     opencv-python imageio imageio-ffmpeg \
-    accelerate "clip_interrogator>=0.6.0" onnxruntime opencv-python-headless matplotlib peft \
+    accelerate "clip_interrogator>=0.6.0" onnxruntime matplotlib peft \
     "huggingface_hub>=0.25.2" cmake "gguf>=0.13.0"
 
 # Bigger / more fragile deps (optional)
@@ -87,16 +91,44 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
     kornia \
     openimageio
 
+# ComfyUI-AtomicPrompts Requirements
+RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
+    "PyYAML>=6"
+
 
 # ---- Install your pinned llama-cpp wheel into the venv ----
 # ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.10-cu132-linux-20261205/llama_cpp_python-0.4.10+cu132-cp312-cp312-linux_x86_64.whl"
-ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.11-cu132-linux-20261219/llama_cpp_python-0.4.11+cu132-cp312-cp312-linux_x86_64.whl"
+# ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.11-cu132-linux-20261219/llama_cpp_python-0.4.11+cu132-cp312-cp312-linux_x86_64.whl"
+ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.12-cu132-linux-20261225/llama_cpp_python-0.4.12+cu132-cp312-cp312-linux_x86_64.whl"
+
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --upgrade --no-cache-dir "${LLAMA_WHEEL_URL}"
 
 
 
 # Final PIP check
 RUN ${COMFY_ROOT}/venv/bin/python -m pip check
+
+# Verify inherited RunPod PyTorch installation
+RUN ${COMFY_ROOT}/venv/bin/python - <<'PY'
+import sys
+import torch
+from importlib.metadata import version, distribution
+
+print("Python:", sys.version)
+print("Python executable:", sys.executable)
+
+print("Torch version:", torch.__version__)
+print("Torch CUDA build:", torch.version.cuda)
+print("Torch location:", torch.__file__)
+
+print("llama-cpp version:", version("llama-cpp-python"))
+print("llama-cpp location:", distribution("llama-cpp-python").locate_file(""))
+
+assert torch.version.cuda is not None, "PyTorch is not CUDA-enabled!"
+assert torch.version.cuda.startswith("13.2"), "Unexpected PyTorch CUDA version!"
+
+print("PyTorch CUDA build verification passed.")
+PY
 
 
 # ---- Bootstrap defaults (copied into /workspace on first boot) ----
