@@ -34,7 +34,7 @@ RUN mkdir -p ${COMFY_ROOT}
 # ComfyUI v0.50.0 commit: 908b255d84823bcd8449ce149bdd1ef3706a6490
 # ComfyUI v0.49.0 commit: 81ede5430d11d1b4020e8bf0d84fbf990896696e
 # ComfyUI v0.48.0 commit: 96489a738aa2b10cf8505d63348543d5d9e0595a
-ARG COMFYUI_COMMIT=908b255d84823bcd8449ce149bdd1ef3706a6490
+ARG COMFYUI_COMMIT=81ede5430d11d1b4020e8bf0d84fbf990896696e
 
 RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git ${COMFY_ROOT}/ComfyUI && \
     cd ${COMFY_ROOT}/ComfyUI && \
