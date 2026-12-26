@@ -98,8 +98,8 @@ RUN ${COMFY_ROOT}/venv/bin/python -m pip install --no-cache-dir \
 
 # ---- Install your pinned llama-cpp wheel into the venv ----
 # ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.10-cu132-linux-20261205/llama_cpp_python-0.4.10+cu132-cp312-cp312-linux_x86_64.whl"
-# ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.11-cu132-linux-20261219/llama_cpp_python-0.4.11+cu132-cp312-cp312-linux_x86_64.whl"
-ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.12-cu132-linux-20261225/llama_cpp_python-0.4.12+cu132-cp312-cp312-linux_x86_64.whl"
+ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.11-cu132-linux-20261219/llama_cpp_python-0.4.11+cu132-cp312-cp312-linux_x86_64.whl"
+# ARG LLAMA_WHEEL_URL="https://github.com/JamePeng/llama-cpp-python/releases/download/v0.4.12-cu132-linux-20261225/llama_cpp_python-0.4.12+cu132-cp312-cp312-linux_x86_64.whl"
 
 RUN ${COMFY_ROOT}/venv/bin/python -m pip install --upgrade --no-cache-dir "${LLAMA_WHEEL_URL}"
 
